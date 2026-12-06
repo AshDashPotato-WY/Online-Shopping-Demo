@@ -1,6 +1,9 @@
 package org.example.onlineshoppingdemo.controller;
 
 import jakarta.annotation.Resource;
+import org.apache.rocketmq.client.exception.MQBrokerException;
+import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.remoting.exception.RemotingException;
 import org.example.onlineshoppingdemo.db.dao.OnlineShoppingCommodityDao;
 import org.example.onlineshoppingdemo.db.dao.OnlineShoppingOrderDao;
 import org.example.onlineshoppingdemo.db.po.OnlineShoppingOrder;
@@ -24,11 +27,12 @@ public class OrderController {
     @RequestMapping("commodity/buy/{userId}/{commodityId}")
     public String buyCommodity(@PathVariable long userId,
                                @PathVariable long commodityId,
-                               Map<String, Object> resultMap) {
+                               Map<String, Object> resultMap) throws MQBrokerException, RemotingException, InterruptedException, MQClientException {
         OnlineShoppingOrder onlineShoppingOrder =
 //                orderService.createOnlineShoppingOrderOneSQL(userId, commodityId);
 //                orderService.createOnlineShoppingOrderRedis(userId, commodityId);
-                orderService.createOnlineShoppingOrderDistributedLock(userId, commodityId);
+//                orderService.createOnlineShoppingOrderDistributedLock(userId, commodityId);
+                orderService.createOnlineShoppingOrderFinal(userId, commodityId);
         // order creation succeeds
         if (onlineShoppingOrder != null) {
             resultMap.put("resultInfo", "Place order success! Order number:" + onlineShoppingOrder.getOrderNo());

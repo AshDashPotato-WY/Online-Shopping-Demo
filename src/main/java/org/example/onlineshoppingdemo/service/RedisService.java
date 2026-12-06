@@ -78,4 +78,11 @@ public class RedisService {
         jedis.close();
         return result == 1L;
     }
+
+    public long revertStock(String redisKey) {
+        Jedis jedis = jedisPool.getResource();
+        Long incr = jedis.incr(redisKey);
+        jedis.close();
+        return incr;
+    }
 }

@@ -12,4 +12,6 @@ public interface OnlineShoppingCommodityDao {
     int updateCommodity(OnlineShoppingCommodity commodity);
 
     boolean deductStock(long commodityId);
+
+    boolean revertStock(Long commodityId);
 }

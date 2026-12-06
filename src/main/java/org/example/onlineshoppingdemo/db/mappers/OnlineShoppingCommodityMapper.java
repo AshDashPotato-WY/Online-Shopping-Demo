@@ -22,4 +22,6 @@ public interface OnlineShoppingCommodityMapper {
     List<OnlineShoppingCommodity> listCommodities();
 
     boolean deductStock(long commodityId);
+
+    boolean revertStock(Long commodityId);
 }

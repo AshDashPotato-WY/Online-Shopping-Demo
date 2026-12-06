@@ -43,4 +43,9 @@ public class OnlineShoppingCommodityImpl implements OnlineShoppingCommodityDao {
     public boolean deductStock(long commodityId) {
         return mapper.deductStock(commodityId);
     }
+
+    @Override
+    public boolean revertStock(Long commodityId) {
+        return  mapper.revertStock(commodityId);
+    }
 }

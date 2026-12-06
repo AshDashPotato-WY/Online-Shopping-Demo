@@ -8,6 +8,8 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.apache.rocketmq.spring.core.RocketMQPushConsumerLifecycleListener;
 import org.springframework.stereotype.Component;
 
+import java.util.concurrent.locks.LockSupport;
+
 @Component
 @Slf4j
 @RocketMQMessageListener(topic = "consumerTopic", consumerGroup = "consumerGroup")
@@ -15,7 +17,9 @@ public class TestConsumerListener implements RocketMQListener<MessageExt>, Rocke
     @Override
     public void onMessage(MessageExt messageExt) {
         String message = new String(messageExt.getBody());
-        log.info("Received message: {}", message);
+        long nanos = 3_000_000_000L; // seconds in nanoseconds
+        LockSupport.parkNanos(nanos);
+        log.info("Message received: " + message);
     }
 
     @Override

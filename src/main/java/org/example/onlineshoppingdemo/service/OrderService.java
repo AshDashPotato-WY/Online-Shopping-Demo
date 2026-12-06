@@ -1,11 +1,16 @@
 package org.example.onlineshoppingdemo.service;
 
+import com.alibaba.fastjson.JSON;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.client.exception.MQBrokerException;
+import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.remoting.exception.RemotingException;
 import org.example.onlineshoppingdemo.db.dao.OnlineShoppingCommodityDao;
 import org.example.onlineshoppingdemo.db.dao.OnlineShoppingOrderDao;
 import org.example.onlineshoppingdemo.db.po.OnlineShoppingCommodity;
 import org.example.onlineshoppingdemo.db.po.OnlineShoppingOrder;
+import org.example.onlineshoppingdemo.service.mq.RocketMQService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +29,9 @@ public class OrderService {
     @Autowired
     private RedisService redisService;
 
+    @Resource
+    RocketMQService rocketMQService;
+
     @Transactional(rollbackFor = Exception.class)
     public OnlineShoppingOrder createOnlineShoppingOrderOrin(long userId, long commodityId) {
         // query commodity to make sure it is available >= 0
@@ -34,7 +42,7 @@ public class OrderService {
             availableStock--;
             commodity.setAvailableStock(availableStock);
             commodityDao.updateCommodity(commodity);
-            return createOder(userId, commodityId);
+            return createOrder(userId, commodityId, true);
         } else {
             log.warn("commodity out of stock, commodityId:" + commodity.getCommodityId());
             return null;
@@ -47,7 +55,7 @@ public class OrderService {
        boolean result = commodityDao.deductStock(commodityId); // 0 : no available, 1 : success available -1
         if(result) {
             // create order
-            return createOder(userId, commodityId);
+            return createOrder(userId, commodityId, true);
         } else {
             log.warn("commodity out of stock, commodityId:" + commodityId);
             return null;
@@ -68,7 +76,23 @@ public class OrderService {
         }
     }
 
-    private OnlineShoppingOrder createOder(long userId, long commodityId) {
+    public OnlineShoppingOrder createOnlineShoppingOrderFinal(long userId,
+                                                              long commodityId) throws MQBrokerException, RemotingException, InterruptedException, MQClientException {
+        // 1K SQL   10K ddb    100K redis
+        String redisKey = "online_shopping_commodity:" + commodityId;
+        long ret = redisService.deductStock(redisKey); // redis read oper
+        if (ret >= 0) {
+//            return createOnlineShoppingOrderOneSQL(userId, commodityId);  // Write operation distribution.
+            OnlineShoppingOrder order = createOrder(commodityId, userId, false);
+            rocketMQService.sendFIFOMessage("createOrder", JSON.toJSONString(order));
+            log.info("Place order successfully");
+            return order;
+        }
+        log.warn("commodity out of stock, commodityId:" + commodityId);
+        return null;
+    }
+
+    private OnlineShoppingOrder createOrder(long userId, long commodityId,  boolean shouldSaveToDB) {
         // create Order instance
         OnlineShoppingOrder order = OnlineShoppingOrder.builder()
                 .commodityId(commodityId)
@@ -82,7 +106,9 @@ public class OrderService {
                 .createTime(new Date())
                 .build();
         // insert order into DB
-        orderDao.insertOrder(order);
+        if(shouldSaveToDB) {
+            orderDao.insertOrder(order);
+        }
         return order;
     }
 
