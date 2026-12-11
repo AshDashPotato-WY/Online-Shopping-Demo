@@ -1,5 +1,12 @@
 package org.example.onlineshoppingdemo.controller;
 
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.EntryType;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.RuleConstant;
+import com.alibaba.csp.sentinel.slots.block.flow.FlowRule;
+import com.alibaba.csp.sentinel.slots.block.flow.FlowRuleManager;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import org.example.onlineshoppingdemo.db.dao.OnlineShoppingCommodityDao;
 import org.example.onlineshoppingdemo.db.po.OnlineShoppingCommodity;
@@ -10,6 +17,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -57,9 +65,20 @@ public class CommodityController {
 
     @GetMapping("/")
     public String index(Map<String, Object> resultMap) {
-        List<OnlineShoppingCommodity> onlineShoppingCommodityList = onlineShoppingCommodityDao.listItems();
-        resultMap.put("itemList", onlineShoppingCommodityList);
-        return "list_items";
+            List<OnlineShoppingCommodity> onlineShoppingCommodityList = onlineShoppingCommodityDao.listItems();
+            resultMap.put("itemList", onlineShoppingCommodityList);
+            return "list_items";
+    }
+
+    @GetMapping("/commodities/{sellerId")
+    public String GetCommoditiesForSeller(@PathVariable long sellerId, Map<String, Object> resultMap) {
+        try(Entry entry = SphU.entry("ListItemRule", EntryType.IN, 1, sellerId)) {
+            List<OnlineShoppingCommodity> onlineShoppingCommodityList = onlineShoppingCommodityDao.selectByUserId(sellerId);
+            resultMap.put("itemList", onlineShoppingCommodityList);
+            return "list_items";
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @GetMapping("/item/{commodityId}")
@@ -75,6 +94,20 @@ public class CommodityController {
         List<OnlineShoppingCommodity> result = esService.searchCommodity(keyword, 0, 20);
         resultMap.put("itemList", result);
         return "list_items";
+    }
+
+    @PostConstruct
+    public void CommodityControllerFlow() {
+        // search QPS 100
+        // ListAPI QPS 500
+        List<FlowRule> rules = new ArrayList<>();
+        FlowRule rule = new FlowRule();
+        rule.setResource("ListItemRule");
+        rule.setGrade(RuleConstant.FLOW_GRADE_QPS);
+        rule.setCount(1);
+        rules.add(rule);
+
+        FlowRuleManager.loadRules(rules);
     }
 
 }
